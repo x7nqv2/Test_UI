@@ -9,6 +9,7 @@ local Creator = require(script.Parent.Parent.Components.Creator)
 local Assets = require(script.Parent.Parent.Components.Assets)
 local ElementBase = require(script.Parent.Parent.Components.ElementBase)
 local Flipper = require(script.Parent.Parent.Core.Flipper)
+local Translator = require(script.Parent.Parent.Localization.Translator)
 
 local Dropdown = {}
 Dropdown.__type = "Dropdown"
@@ -153,6 +154,7 @@ function Dropdown.new(context, idx, config)
 			ThemeTag = { TextColor3 = "Text", PlaceholderColor3 = "SubText" },
 			ZIndex = 24,
 		})
+		Translator.BindProperty(searchBox, "PlaceholderText", "Search...")
 
 		New("ImageLabel", {
 			Size = UDim2.fromOffset(16, 16),
@@ -203,6 +205,7 @@ function Dropdown.new(context, idx, config)
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(0, 4) }),
 		})
+		Translator.BindProperty(selectAllBtn, "Text", "Select All")
 
 		local clearAllBtn = New("TextButton", {
 			FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal),
@@ -220,6 +223,7 @@ function Dropdown.new(context, idx, config)
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(0, 4) }),
 		})
+		Translator.BindProperty(clearAllBtn, "Text", "Clear")
 
 		scope:AddSignal(selectAllBtn.MouseButton1Click, function()
 			local nextVal = {}

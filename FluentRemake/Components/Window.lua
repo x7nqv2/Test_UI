@@ -16,6 +16,7 @@ local Flipper = require(script.Parent.Parent.Core.Flipper)
 local Cleanup = require(script.Parent.Parent.Core.Cleanup)
 local Environment = require(script.Parent.Parent.Core.Environment)
 local MathUtils = require(script.Parent.Parent.Utilities.MathUtils)
+local Translator = require(script.Parent.Parent.Localization.Translator)
 
 local Spring = Flipper.Spring.new
 local Instant = Flipper.Instant.new
@@ -182,6 +183,7 @@ return function(config, libraryRef, elementsMetatable)
 			PlaceholderColor3 = "SubText",
 		},
 	})
+	Translator.BindProperty(SearchInput, "PlaceholderText", "Search...")
 
 	New("ImageLabel", {
 		Size = UDim2.fromOffset(16, 16),

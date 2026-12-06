@@ -3,12 +3,14 @@
 
 local HttpService = game:GetService("HttpService")
 local Environment = require(script.Parent.Parent.Core.Environment)
+local Translator = require(script.Parent.Parent.Localization.Translator)
 
 local InterfaceManager = {
 	Folder = "FluentSettings",
 	Library = nil,
 	Settings = {
 		Theme = "Dark",
+		Language = "en",
 		Acrylic = true,
 		Transparency = true,
 		MenuKeybind = "LeftControl",
@@ -83,12 +85,33 @@ function InterfaceManager:BuildInterfaceSection(tab)
 
 	self:LoadSettings()
 
-	local section = tab:AddSection("Interface", "monitor")
+	local initialLang = Settings.Language or "en"
+	if Library.SetLanguage then
+		Library:SetLanguage(initialLang)
+	end
+
+	local T = Translator.T
+	local section = tab:AddSection(T("Interface"), "monitor")
+
+	local InterfaceLanguage = section:AddDropdown("InterfaceLanguage", {
+		Title = T("Language"),
+		Description = T("Changes the interface language."),
+		Values = Library.GetLanguages and Library:GetLanguages() or { "en", "vi" },
+		Default = initialLang,
+		Callback = function(Value)
+			if Value and Library.SetLanguage then
+				Library:SetLanguage(Value)
+				Settings.Language = Value
+				self:SaveSettings()
+			end
+		end,
+	})
+	InterfaceLanguage:SetValue(initialLang)
 
 	local initialTheme = Settings.Theme or Library.Theme or "Dark"
 	local InterfaceTheme = section:AddDropdown("InterfaceTheme", {
-		Title = "Theme",
-		Description = "Changes the interface theme.",
+		Title = T("Theme"),
+		Description = T("Changes the interface theme."),
 		Values = Library.Themes,
 		Default = initialTheme,
 		Callback = function(Value)

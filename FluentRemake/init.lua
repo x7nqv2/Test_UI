@@ -6,6 +6,7 @@ local Logger = require(script.Core.Logger)
 local MathUtils = require(script.Utilities.MathUtils)
 local RichText = require(script.Utilities.RichText)
 local Icons = require(script.Utilities.Icons)
+local Localization = require(script.Localization.Translator)
 local ThemeRegistry = require(script.Themes.ThemeRegistry)
 local Presets = require(script.Themes.Presets)
 local Acrylic = require(script.Services.Acrylic)
@@ -38,6 +39,8 @@ local Library = {
 	Options = {},
 	Themes = Presets.Names,
 	Theme = "Dark",
+	Language = Localization.GetLanguage(),
+	Localization = Localization,
 	Windows = {},
 	ActiveNotifications = {},
 	Window = nil,
@@ -206,6 +209,30 @@ end
 
 function Library:SetAccentColor(color)
 	return ThemeRegistry.SetAccentOverride(color)
+end
+
+function Library:SetLanguage(langCode)
+	local ok = Localization.SetLanguage(langCode)
+	if ok then
+		Library.Language = Localization.GetLanguage()
+	end
+	return ok
+end
+
+function Library:GetLanguage()
+	return Localization.GetLanguage()
+end
+
+function Library:GetLanguages()
+	return Localization.GetLanguages()
+end
+
+function Library:AddTranslations(langCode, dictTable, displayName)
+	return Localization.AddTranslations(langCode, dictTable, displayName)
+end
+
+function Library:Translate(key, ...)
+	return Localization.T(key, ...)
 end
 
 function Library:SetTheme(value)

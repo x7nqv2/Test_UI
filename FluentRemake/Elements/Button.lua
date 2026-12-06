@@ -3,6 +3,7 @@
 
 local Creator = require(script.Parent.Parent.Components.Creator)
 local ElementBase = require(script.Parent.Parent.Components.ElementBase)
+local Translator = require(script.Parent.Parent.Localization.Translator)
 
 local Button = {}
 Button.__type = "Button"
@@ -34,7 +35,7 @@ function Button.new(context, config)
 	end
 
 	local confirmMode = config.Confirm == true
-	local confirmText = config.ConfirmText or "Tap again to confirm"
+	local customConfirmText = config.ConfirmText
 	local confirmTimeout = tonumber(config.ConfirmTimeout) or 3
 	local pendingConfirm = false
 	local resetThread = nil
@@ -67,7 +68,7 @@ function Button.new(context, config)
 
 		if not pendingConfirm then
 			pendingConfirm = true
-			buttonFrame:SetTitle(confirmText)
+			buttonFrame:SetTitle(customConfirmText or Translator.T("Tap again to confirm"))
 			arrowIcon.ImageColor3 = Color3.fromRGB(255, 190, 60)
 			resetThread = task.delay(confirmTimeout, function()
 				resetThread = nil
