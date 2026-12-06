@@ -27,7 +27,7 @@ def resolve_require(current_mod_id, expr):
     if current_mod_id == "init":
         cur_parts = []
     else:
-        cur_parts = current_mod_id.split("/")[:-1]
+        cur_parts = current_mod_id.split("/")
     for token in parts[1:]:
         if token == "Parent":
             if cur_parts:
