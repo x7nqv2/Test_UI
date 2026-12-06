@@ -469,6 +469,7 @@ __modules["Components/ElementBase"] = function()
 	-- Base UI element card with Title, Description, Icon, Hover motor, Search registration, and Cleanup scope.
 
 	local Creator = __require("Components/Creator")
+	local Tooltip = __require("Components/Tooltip")
 	local Cleanup = __require("Core/Cleanup")
 	local RichText = __require("Utilities/RichText")
 
@@ -529,6 +530,26 @@ __modules["Components/ElementBase"] = function()
 		end
 
 		Element.TitleLabel.Parent = Element.Header
+
+		if type(options.Tooltip) == "string" and options.Tooltip ~= "" then
+			Element.TitleLabel.AutomaticSize = Enum.AutomaticSize.X
+			Element.TitleLabel.Size = UDim2.fromOffset(0, 14)
+			Element.TooltipButton = New("TextButton", {
+				FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal),
+				Text = "?",
+				TextSize = 10,
+				Size = UDim2.fromOffset(15, 15),
+				BackgroundTransparency = 0.75,
+				LayoutOrder = 3,
+				Parent = Element.Header,
+				ThemeTag = {
+					BackgroundColor3 = "DropdownFrame",
+					TextColor3 = "SubText",
+				},
+			}, {
+				New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			})
+		end
 
 		Element.DescLabel = New("TextLabel", {
 			FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json"),
@@ -593,6 +614,10 @@ __modules["Components/ElementBase"] = function()
 			Element.Border,
 			Element.LabelHolder,
 		}, scope)
+
+		if Element.TooltipButton and type(options.Tooltip) == "string" and options.Tooltip ~= "" then
+			Tooltip:Attach(Element.TooltipButton, Element.Frame, options.Tooltip, scope)
+		end
 
 		function Element:SetTitle(set)
 			local text = set ~= nil and tostring(set) or ""
@@ -2201,6 +2226,390 @@ __modules["Components/TitleBar"] = function()
 	end
 end
 
+__modules["Components/Tooltip"] = function()
+	-- Components/Tooltip.lua
+	-- Shared single-instance floating tooltip for PC hover and Mobile tap.
+
+	local TextService = game:GetService("TextService")
+	local UserInputService = game:GetService("UserInputService")
+	local Workspace = game:GetService("Workspace")
+
+	local Creator = __require("Components/Creator")
+	local Cleanup = __require("Core/Cleanup")
+
+	local Tooltip = {
+		_initialized = false,
+		_scope = nil,
+		_frame = nil,
+		_label = nil,
+		_activeTarget = nil,
+	}
+
+	function Tooltip:Init(gui)
+		if self._initialized then
+			return
+		end
+		self._initialized = true
+		self._scope = Cleanup.new()
+		local New = Creator.New
+
+		self._label = New("TextLabel", {
+			FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json"),
+			Text = "",
+			TextSize = 12,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, -16, 1, -12),
+			Position = UDim2.fromOffset(8, 6),
+			ThemeTag = { TextColor3 = "Text" },
+		})
+
+		self._frame = New("Frame", {
+			Name = "FluentTooltip",
+			Size = UDim2.fromOffset(200, 32),
+			Position = UDim2.fromOffset(0, 0),
+			Visible = false,
+			ZIndex = 100,
+			Parent = gui,
+			ThemeTag = { BackgroundColor3 = "Dialog" },
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(0, 6) }),
+			New("UIStroke", {
+				Transparency = 0.35,
+				ThemeTag = { Color = "DialogBorder" },
+			}),
+			self._label,
+		})
+
+		self._scope:Add(self._frame)
+		self._scope:AddSignal(UserInputService.InputBegan, function(input)
+			if not self._frame or not self._frame.Visible then
+				return
+			end
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				local pos = input.Position
+				local absPos = self._frame.AbsolutePosition
+				local absSize = self._frame.AbsoluteSize
+				local insideTooltip = pos.X >= absPos.X and pos.X <= absPos.X + absSize.X and pos.Y >= absPos.Y and pos.Y <= absPos.Y + absSize.Y
+				if not insideTooltip and self._activeTarget then
+					local tPos = self._activeTarget.AbsolutePosition
+					local tSize = self._activeTarget.AbsoluteSize
+					local insideTarget = pos.X >= tPos.X and pos.X <= tPos.X + tSize.X and pos.Y >= tPos.Y and pos.Y <= tPos.Y + tSize.Y
+					if not insideTarget then
+						self:Hide()
+					end
+				end
+			end
+		end)
+	end
+
+	function Tooltip:Show(targetFrame, text)
+		if not self._frame or not targetFrame or type(text) ~= "string" or text == "" then
+			return
+		end
+
+		local maxWidth = 240
+		local bounds = TextService:GetTextSize(text, 12, Enum.Font.Gotham, Vector2.new(maxWidth - 16, 1000))
+		local width = math.clamp(bounds.X + 18, 80, maxWidth)
+		local height = math.max(28, bounds.Y + 14)
+
+		self._label.Text = text
+		self._frame.Size = UDim2.fromOffset(width, height)
+
+		local cam = Workspace.CurrentCamera
+		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+		local absPos = targetFrame.AbsolutePosition
+		local absSize = targetFrame.AbsoluteSize
+
+		local x = absPos.X + absSize.X - width
+		if x < 8 then
+			x = absPos.X
+		end
+		if x + width > vp.X - 8 then
+			x = math.max(8, vp.X - width - 8)
+		end
+
+		local y = absPos.Y - height - 6
+		if y < 8 then
+			y = absPos.Y + absSize.Y + 6
+		end
+		if y + height > vp.Y - 8 then
+			y = math.max(8, vp.Y - height - 8)
+		end
+
+		self._frame.Position = UDim2.fromOffset(math.floor(x), math.floor(y))
+		self._frame.Visible = true
+		self._activeTarget = targetFrame
+	end
+
+	function Tooltip:Hide()
+		if self._frame then
+			self._frame.Visible = false
+		end
+		self._activeTarget = nil
+	end
+
+	function Tooltip:Attach(triggerObj, targetFrame, text, scope)
+		if not triggerObj or type(text) ~= "string" or text == "" then
+			return
+		end
+		local anchor = targetFrame or triggerObj
+
+		local function addConn(sig, fn)
+			if scope and scope.AddSignal then
+				scope:AddSignal(sig, fn)
+			else
+				sig:Connect(fn)
+			end
+		end
+
+		if triggerObj:IsA("GuiButton") then
+			addConn(triggerObj.MouseButton1Click, function()
+				if self._frame and self._frame.Visible and self._activeTarget == anchor then
+					self:Hide()
+				else
+					self:Show(anchor, text)
+				end
+			end)
+		end
+
+		addConn(triggerObj.MouseEnter, function()
+			self:Show(anchor, text)
+		end)
+
+		addConn(triggerObj.MouseLeave, function()
+			if self._activeTarget == anchor then
+				self:Hide()
+			end
+		end)
+	end
+
+	function Tooltip:Destroy()
+		if self._scope then
+			self._scope:Destroy()
+			self._scope = nil
+		end
+		self._frame = nil
+		self._label = nil
+		self._activeTarget = nil
+		self._initialized = false
+	end
+
+	return Tooltip
+end
+
+__modules["Components/Watermark"] = function()
+	-- Components/Watermark.lua
+	-- Draggable floating HUD / Watermark with throttled FPS + Ping and custom status text.
+
+	local Players = game:GetService("Players")
+	local RunService = game:GetService("RunService")
+	local Stats = game:GetService("Stats")
+	local UserInputService = game:GetService("UserInputService")
+	local Workspace = game:GetService("Workspace")
+
+	local Creator = __require("Components/Creator")
+	local Cleanup = __require("Core/Cleanup")
+
+	local function clampPosition(x, y, size)
+		local cam = Workspace.CurrentCamera
+		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+		local maxX = math.max(8, vp.X - size.X - 8)
+		local maxY = math.max(8, vp.Y - size.Y - 8)
+		return math.clamp(x, 8, maxX), math.clamp(y, 8, maxY)
+	end
+
+	return function(config, parentGui, libraryRef)
+		config = type(config) == "table" and config or {}
+		local scope = Cleanup.new()
+		local New = Creator.New
+
+		local showFPS = config.ShowFPS ~= false
+		local showPing = config.ShowPing ~= false
+		local baseTitle = config.Title or "FluentRemake"
+		local customStatus = config.Status or ""
+
+		local controller = {
+			Scope = scope,
+			Visible = config.Visible ~= false,
+			Title = baseTitle,
+			Status = customStatus,
+		}
+
+		local statusDot = New("Frame", {
+			Size = UDim2.fromOffset(8, 8),
+			BackgroundColor3 = config.StatusColor or Color3.fromRGB(60, 210, 110),
+			LayoutOrder = 1,
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		})
+
+		local infoLabel = New("TextLabel", {
+			FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal),
+			Text = baseTitle,
+			TextSize = 12,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, 20),
+			BackgroundTransparency = 1,
+			LayoutOrder = 2,
+			ThemeTag = { TextColor3 = "Text" },
+		})
+
+		local root = New("Frame", {
+			Name = "FluentWatermark",
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, 28),
+			Position = config.Position or UDim2.fromOffset(16, 16),
+			BackgroundTransparency = 0.15,
+			Visible = controller.Visible,
+			ZIndex = 90,
+			Parent = parentGui,
+			ThemeTag = { BackgroundColor3 = "Dialog" },
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(0, 8) }),
+			New("UIStroke", {
+				Transparency = 0.4,
+				ThemeTag = { Color = "DialogBorder" },
+			}),
+			New("UIPadding", {
+				PaddingLeft = UDim.new(0, 10),
+				PaddingRight = UDim.new(0, 10),
+			}),
+			New("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 8),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			statusDot,
+			infoLabel,
+		})
+		scope:Add(root)
+		controller.Frame = root
+
+		local lastFps = 60
+		local lastPing = 0
+
+		local function refreshText()
+			local parts = { controller.Title }
+			if controller.Status ~= "" then
+				table.insert(parts, controller.Status)
+			end
+			if showFPS then
+				table.insert(parts, string.format("%d FPS", lastFps))
+			end
+			if showPing then
+				table.insert(parts, string.format("%d ms", lastPing))
+			end
+			infoLabel.Text = table.concat(parts, "  |  ")
+		end
+
+		local function readPingMs()
+			local ok, val = pcall(function()
+				local net = Stats and Stats:FindFirstChild("Network")
+				local serverStats = net and net:FindFirstChild("ServerStatsItem")
+				local dataPing = serverStats and serverStats:FindFirstChild("Data Ping")
+				if dataPing then
+					return math.floor(dataPing:GetValue())
+				end
+				local lp = Players.LocalPlayer
+				if lp and lp.GetNetworkPing then
+					return math.floor(lp:GetNetworkPing() * 1000)
+				end
+				return 0
+			end)
+			return (ok and type(val) == "number") and math.max(0, val) or 0
+		end
+
+		-- Throttled 0.5s telemetry update
+		local elapsed = 0
+		local frames = 0
+		scope:AddSignal(RunService.Heartbeat, function(dt)
+			if not controller.Visible then
+				return
+			end
+			elapsed = elapsed + dt
+			frames = frames + 1
+			if elapsed >= 0.5 then
+				lastFps = math.max(1, math.floor((frames / elapsed) + 0.5))
+				if showPing then
+					lastPing = readPingMs()
+				end
+				elapsed = 0
+				frames = 0
+				refreshText()
+			end
+		end)
+
+		-- Draggable (Mouse + Touch)
+		local dragging = false
+		local dragInput = nil
+		local dragStart = nil
+		local startPos = nil
+
+		scope:AddSignal(root.InputBegan, function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				dragInput = input
+				dragStart = input.Position
+				startPos = root.AbsolutePosition
+				local stateConn
+				stateConn = input:GetPropertyChangedSignal("UserInputState"):Connect(function()
+					if input.UserInputState == Enum.UserInputState.End then
+						dragging = false
+						dragInput = nil
+						if stateConn then
+							stateConn:Disconnect()
+						end
+					end
+				end)
+			end
+		end)
+
+		scope:AddSignal(UserInputService.InputChanged, function(input)
+			if dragging and (input == dragInput or input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+				local delta = input.Position - dragStart
+				local nx, ny = clampPosition(startPos.X + delta.X, startPos.Y + delta.Y, root.AbsoluteSize)
+				root.Position = UDim2.fromOffset(math.floor(nx), math.floor(ny))
+			end
+		end)
+
+		function controller:SetText(text)
+			controller.Title = tostring(text or "")
+			refreshText()
+		end
+
+		function controller:SetStatus(text, color)
+			controller.Status = tostring(text or "")
+			if typeof(color) == "Color3" then
+				statusDot.BackgroundColor3 = color
+			end
+			refreshText()
+		end
+
+		function controller:SetVisible(visible)
+			controller.Visible = visible == true
+			root.Visible = controller.Visible
+			if controller.Visible then
+				refreshText()
+			end
+		end
+
+		function controller:Destroy()
+			scope:Destroy()
+			if libraryRef and libraryRef.WatermarkController == controller then
+				libraryRef.WatermarkController = nil
+				libraryRef.Watermark = nil
+			end
+		end
+
+		refreshText()
+		return controller
+	end
+end
+
 __modules["Components/Window"] = function()
 	-- Components/Window.lua
 	-- Responsive Window container with Drag, Resize (Mouse + Touch), Search, UserInfo, and Cleanup scope.
@@ -2526,6 +2935,20 @@ __modules["Components/Window"] = function()
 			Position = Window.Position,
 			Parent = config.Parent,
 		}, rootChildren, scope)
+
+		Window.ScaleInstance = New("UIScale", {
+			Scale = math.clamp(tonumber(config.Scale) or 1, 0.5, 1.5),
+			Parent = Window.Root,
+		})
+
+		function Window:SetScale(scale)
+			local clamped = math.clamp(tonumber(scale) or 1, 0.5, 1.5)
+			Window.Scale = clamped
+			if Window.ScaleInstance then
+				Window.ScaleInstance.Scale = clamped
+			end
+			return clamped
+		end
 
 		centerWindow()
 		local function bindViewport()
@@ -3840,6 +4263,8 @@ end
 
 __modules["Elements/Button"] = function()
 	-- Elements/Button.lua
+	-- Button element with optional inline Safe Confirm mode (Confirm = true).
+
 	local Creator = __require("Components/Creator")
 	local ElementBase = __require("Components/ElementBase")
 
@@ -3854,7 +4279,7 @@ __modules["Elements/Button"] = function()
 		local buttonFrame = ElementBase(config.Title, config.Description, context.Container, true, config, context)
 		local scope = buttonFrame.Scope
 
-		Creator.New("ImageLabel", {
+		local arrowIcon = Creator.New("ImageLabel", {
 			Image = "rbxassetid://10709791437",
 			Size = UDim2.fromOffset(16, 16),
 			AnchorPoint = Vector2.new(1, 0.5),
@@ -3864,11 +4289,59 @@ __modules["Elements/Button"] = function()
 			ThemeTag = { ImageColor3 = "Text" },
 		})
 
-		scope:AddSignal(buttonFrame.Frame.MouseButton1Click, function()
+		local function invokeCallback()
 			if libraryRef and libraryRef.SafeCallback then
 				libraryRef:SafeCallback(config.Callback)
 			else
 				pcall(config.Callback)
+			end
+		end
+
+		local confirmMode = config.Confirm == true
+		local confirmText = config.ConfirmText or "Tap again to confirm"
+		local confirmTimeout = tonumber(config.ConfirmTimeout) or 3
+		local pendingConfirm = false
+		local resetThread = nil
+		local baseTitle = config.Title
+
+		local function cancelConfirm()
+			pendingConfirm = false
+			if resetThread then
+				pcall(task.cancel, resetThread)
+				resetThread = nil
+			end
+			buttonFrame:SetTitle(baseTitle)
+			arrowIcon.ImageColor3 = Color3.fromRGB(255, 255, 255)
+		end
+
+		if confirmMode then
+			scope:Add(function()
+				if resetThread then
+					pcall(task.cancel, resetThread)
+					resetThread = nil
+				end
+			end)
+		end
+
+		scope:AddSignal(buttonFrame.Frame.MouseButton1Click, function()
+			if not confirmMode then
+				invokeCallback()
+				return
+			end
+
+			if not pendingConfirm then
+				pendingConfirm = true
+				buttonFrame:SetTitle(confirmText)
+				arrowIcon.ImageColor3 = Color3.fromRGB(255, 190, 60)
+				resetThread = task.delay(confirmTimeout, function()
+					resetThread = nil
+					if pendingConfirm then
+						cancelConfirm()
+					end
+				end)
+			else
+				cancelConfirm()
+				invokeCallback()
 			end
 		end)
 
@@ -4512,11 +4985,80 @@ __modules["Elements/Dropdown"] = function()
 			dropdownScrollFrame.Size = UDim2.new(1, -5, 1, -43)
 		end
 
+		local showControls = obj.Multi and config.ShowControls ~= false
+		local multiBar
+		if showControls then
+			local topY = obj.Search and 37 or 5
+			multiBar = New("Frame", {
+				Size = UDim2.new(1, -10, 0, 24),
+				Position = UDim2.fromOffset(5, topY),
+				BackgroundTransparency = 1,
+				ZIndex = 24,
+			}, {
+				New("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					Padding = UDim.new(0, 6),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+			})
+
+			local selectAllBtn = New("TextButton", {
+				FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal),
+				Text = "Select All",
+				TextSize = 11,
+				Size = UDim2.new(0.5, -3, 1, 0),
+				BackgroundTransparency = 0.7,
+				LayoutOrder = 1,
+				Parent = multiBar,
+				ZIndex = 24,
+				ThemeTag = {
+					BackgroundColor3 = "Element",
+					TextColor3 = "Text",
+				},
+			}, {
+				New("UICorner", { CornerRadius = UDim.new(0, 4) }),
+			})
+
+			local clearAllBtn = New("TextButton", {
+				FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal),
+				Text = "Clear",
+				TextSize = 11,
+				Size = UDim2.new(0.5, -3, 1, 0),
+				BackgroundTransparency = 0.7,
+				LayoutOrder = 2,
+				Parent = multiBar,
+				ZIndex = 24,
+				ThemeTag = {
+					BackgroundColor3 = "Element",
+					TextColor3 = "SubText",
+				},
+			}, {
+				New("UICorner", { CornerRadius = UDim.new(0, 4) }),
+			})
+
+			scope:AddSignal(selectAllBtn.MouseButton1Click, function()
+				local nextVal = {}
+				for _, v in ipairs(obj.Values) do
+					nextVal[v] = true
+				end
+				obj:SetActiveValues(nextVal)
+			end)
+
+			scope:AddSignal(clearAllBtn.MouseButton1Click, function()
+				obj:SetActiveValues({})
+			end)
+
+			local scrollTop = topY + 28
+			dropdownScrollFrame.Position = UDim2.fromOffset(5, scrollTop)
+			dropdownScrollFrame.Size = UDim2.new(1, -5, 1, -(scrollTop + 5))
+		end
+
 		local dropdownHolderFrame = New("Frame", {
 			Size = UDim2.fromScale(1, 0.6),
 			ThemeTag = { BackgroundColor3 = "DropdownHolder" },
 		}, {
 			searchBar,
+			multiBar,
 			dropdownScrollFrame,
 			New("UICorner", { CornerRadius = UDim.new(0, 7) }),
 			New("UIStroke", {
@@ -4577,8 +5119,9 @@ __modules["Elements/Dropdown"] = function()
 			local itemHeight = 32
 			local padding = 3
 			local searchHeight = obj.Search and 38 or 0
+			local controlsHeight = showControls and 28 or 0
 			local innerMargins = 10
-			local estimated = (visibleCount > 0) and (visibleCount * itemHeight + (visibleCount - 1) * padding + innerMargins + searchHeight) or (innerMargins + searchHeight)
+			local estimated = (visibleCount > 0) and (visibleCount * itemHeight + (visibleCount - 1) * padding + innerMargins + searchHeight + controlsHeight) or (innerMargins + searchHeight + controlsHeight)
 			local targetHeight = math.min(estimated, 392)
 			local canvasWidth = math.max(170, listSizeX > 0 and (listSizeX + 20) or 170)
 			dropdownHolderCanvas.Size = UDim2.fromOffset(canvasWidth, targetHeight)
@@ -5027,6 +5570,87 @@ __modules["Elements/Dropdown"] = function()
 	return Dropdown
 end
 
+__modules["Elements/Image"] = function()
+	-- Elements/Image.lua
+	-- Image / Avatar Preview element with optional async UserId thumbnail resolution.
+
+	local Players = game:GetService("Players")
+
+	local Creator = __require("Components/Creator")
+	local ElementBase = __require("Components/ElementBase")
+
+	local Image = {}
+	Image.__type = "Image"
+
+	function Image.new(context, idx, config)
+		if type(idx) == "table" and config == nil then
+			config = idx
+		end
+		assert(config and config.Title, "Image - Missing Title")
+
+		local New = Creator.New
+		local imgSize = tonumber(config.ImageSize) or 48
+		local base = ElementBase(config.Title, config.Description, context.Container, false, config, context)
+		base.LabelHolder.Position = UDim2.fromOffset(imgSize + 20, 0)
+		base.LabelHolder.Size = UDim2.new(1, -(imgSize + 32), 0, 0)
+
+		local imgLabel = New("ImageLabel", {
+			Image = type(config.Image) == "string" and config.Image or "",
+			Size = UDim2.fromOffset(imgSize, imgSize),
+			Position = UDim2.new(0, 10, 0.5, 0),
+			AnchorPoint = Vector2.new(0, 0.5),
+			BackgroundTransparency = 0.85,
+			ScaleType = Enum.ScaleType.Crop,
+			Parent = base.Frame,
+			ThemeTag = { BackgroundColor3 = "DropdownFrame" },
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(0, tonumber(config.CornerRadius) or 8) }),
+			New("UIStroke", {
+				Transparency = 0.6,
+				ThemeTag = { Color = "InElementBorder" },
+			}),
+		})
+
+		if type(config.UserId) == "number" then
+			task.spawn(function()
+				local ok, thumb = pcall(function()
+					return Players:GetUserThumbnailAsync(config.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+				end)
+				if ok and type(thumb) == "string" and imgLabel.Parent then
+					imgLabel.Image = thumb
+				end
+			end)
+		end
+
+		local obj = {
+			Type = "Image",
+			ImageLabel = imgLabel,
+			Elements = base,
+			Scope = base.Scope,
+		}
+
+		function obj:SetImage(assetId)
+			imgLabel.Image = tostring(assetId or "")
+		end
+
+		function obj:SetTitle(text)
+			base:SetTitle(text)
+		end
+
+		function obj:SetDesc(text)
+			base:SetDesc(text)
+		end
+
+		function obj:Destroy()
+			base:Destroy()
+		end
+
+		return obj
+	end
+
+	return Image
+end
+
 __modules["Elements/Input"] = function()
 	-- Elements/Input.lua
 	local ElementBase = __require("Components/ElementBase")
@@ -5386,6 +6010,124 @@ __modules["Elements/Paragraph"] = function()
 	return Paragraph
 end
 
+__modules["Elements/ProgressBar"] = function()
+	-- Elements/ProgressBar.lua
+	-- Animated ProgressBar element with Flipper Spring fill and :SetValue(val, max).
+
+	local Creator = __require("Components/Creator")
+	local ElementBase = __require("Components/ElementBase")
+	local Flipper = __require("Core/Flipper")
+
+	local ProgressBar = {}
+	ProgressBar.__type = "ProgressBar"
+
+	function ProgressBar.new(context, idx, config)
+		if type(idx) == "table" and config == nil then
+			config = idx
+		end
+		assert(config and config.Title, "ProgressBar - Missing Title")
+
+		local New = Creator.New
+		local base = ElementBase(config.Title, config.Description, context.Container, false, config, context)
+		local scope = base.Scope
+		base.LabelHolder.Size = UDim2.new(1, -28, 0, 0)
+
+		local minVal = tonumber(config.Min) or 0
+		local maxVal = tonumber(config.Max) or 100
+		if maxVal <= minVal then
+			maxVal = minVal + 1
+		end
+		local suffix = config.Suffix ~= nil and tostring(config.Suffix) or "%"
+		local currentVal = math.clamp(tonumber(config.Value or config.Default) or minVal, minVal, maxVal)
+
+		local valueLabel = New("TextLabel", {
+			FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal),
+			Text = "",
+			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -12, 0, 12),
+			Size = UDim2.fromOffset(90, 16),
+			BackgroundTransparency = 1,
+			Parent = base.Frame,
+			ThemeTag = { TextColor3 = "SubText" },
+		})
+
+		local fillThemeTag = config.Color and nil or { BackgroundColor3 = "Accent" }
+		local fill = New("Frame", {
+			Size = UDim2.fromScale(0, 1),
+			BackgroundColor3 = config.Color or Color3.fromRGB(76, 194, 255),
+			ThemeTag = fillThemeTag,
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		})
+
+		local track = New("Frame", {
+			Size = UDim2.new(1, 0, 0, 6),
+			BackgroundTransparency = 0.4,
+			LayoutOrder = 10,
+			Parent = base.LabelHolder,
+			ThemeTag = { BackgroundColor3 = "SliderRail" },
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			fill,
+		})
+
+		local motor = Flipper.SingleMotor.new((currentVal - minVal) / (maxVal - minVal))
+		scope:Add(motor)
+		scope:Add(motor:onStep(function(alpha)
+			fill.Size = UDim2.fromScale(math.clamp(alpha, 0, 1), 1)
+		end))
+
+		local obj = {
+			Type = "ProgressBar",
+			Min = minVal,
+			Max = maxVal,
+			Value = currentVal,
+			Elements = base,
+			Scope = scope,
+			Track = track,
+		}
+
+		local function updateDisplay(val)
+			if suffix == "%" then
+				local pct = math.floor((((val - obj.Min) / (obj.Max - obj.Min)) * 100) + 0.5)
+				valueLabel.Text = tostring(pct) .. "%"
+			else
+				valueLabel.Text = tostring(math.floor(val * 10 + 0.5) / 10) .. " / " .. tostring(obj.Max) .. suffix
+			end
+		end
+
+		function obj:SetValue(val, newMax)
+			if type(newMax) == "number" and newMax > obj.Min then
+				obj.Max = newMax
+			end
+			local clamped = math.clamp(tonumber(val) or obj.Min, obj.Min, obj.Max)
+			obj.Value = clamped
+			local ratio = (clamped - obj.Min) / (obj.Max - obj.Min)
+			motor:setGoal(Flipper.Spring.new(ratio, { frequency = 6 }))
+			updateDisplay(clamped)
+		end
+
+		function obj:SetTitle(text)
+			base:SetTitle(text)
+		end
+
+		function obj:SetDesc(text)
+			base:SetDesc(text)
+		end
+
+		function obj:Destroy()
+			base:Destroy()
+		end
+
+		updateDisplay(currentVal)
+		return obj
+	end
+
+	return ProgressBar
+end
+
 __modules["Elements/Slider"] = function()
 	-- Elements/Slider.lua
 	-- Slider with Mouse + Touch dragging and hover/tap-to-edit value box.
@@ -5701,6 +6443,134 @@ __modules["Elements/Slider"] = function()
 	end
 
 	return Slider
+end
+
+__modules["Elements/Status"] = function()
+	-- Elements/Status.lua
+	-- Live Status Card element with colored indicator dot and :SetStatus(text, colorOrPreset).
+
+	local Creator = __require("Components/Creator")
+	local ElementBase = __require("Components/ElementBase")
+
+	local STATUS_COLORS = {
+		success = Color3.fromRGB(60, 210, 110),
+		green = Color3.fromRGB(60, 210, 110),
+		warning = Color3.fromRGB(245, 190, 65),
+		yellow = Color3.fromRGB(245, 190, 65),
+		error = Color3.fromRGB(235, 80, 80),
+		red = Color3.fromRGB(235, 80, 80),
+		info = Color3.fromRGB(80, 175, 255),
+		blue = Color3.fromRGB(80, 175, 255),
+		idle = Color3.fromRGB(145, 145, 155),
+		gray = Color3.fromRGB(145, 145, 155),
+	}
+
+	local function resolveColor(colorOrPreset)
+		if typeof(colorOrPreset) == "Color3" then
+			return colorOrPreset
+		end
+		if type(colorOrPreset) == "string" then
+			return STATUS_COLORS[colorOrPreset:lower()] or STATUS_COLORS.info
+		end
+		return STATUS_COLORS.idle
+	end
+
+	local Status = {}
+	Status.__type = "Status"
+
+	function Status.new(context, idx, config)
+		if type(idx) == "table" and config == nil then
+			config = idx
+		end
+		assert(config and config.Title, "Status - Missing Title")
+
+		local New = Creator.New
+		local base = ElementBase(config.Title, config.Description, context.Container, false, config, context)
+		base.DescLabel.Size = UDim2.new(1, -150, 0, 14)
+
+		local dot = New("Frame", {
+			Size = UDim2.fromOffset(8, 8),
+			BackgroundColor3 = resolveColor(config.Color or config.Preset or "idle"),
+			LayoutOrder = 1,
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		})
+
+		local statusLabel = New("TextLabel", {
+			FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal),
+			Text = tostring(config.Status or config.Value or "Idle"),
+			TextSize = 12,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, 20),
+			BackgroundTransparency = 1,
+			LayoutOrder = 2,
+			ThemeTag = { TextColor3 = "Text" },
+		})
+
+		New("Frame", {
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, 24),
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -10, 0.5, 0),
+			BackgroundTransparency = 0.88,
+			Parent = base.Frame,
+			ThemeTag = { BackgroundColor3 = "DropdownFrame" },
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(0, 6) }),
+			New("UIStroke", {
+				Transparency = 0.6,
+				ThemeTag = { Color = "InElementBorder" },
+			}),
+			New("UIPadding", {
+				PaddingLeft = UDim.new(0, 8),
+				PaddingRight = UDim.new(0, 8),
+			}),
+			New("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			dot,
+			statusLabel,
+		})
+
+		local obj = {
+			Type = "Status",
+			Value = statusLabel.Text,
+			Elements = base,
+			Scope = base.Scope,
+		}
+
+		function obj:SetStatus(text, colorOrPreset)
+			local str = tostring(text or "")
+			obj.Value = str
+			statusLabel.Text = str
+			if colorOrPreset ~= nil then
+				dot.BackgroundColor3 = resolveColor(colorOrPreset)
+			end
+		end
+
+		function obj:SetColor(colorOrPreset)
+			dot.BackgroundColor3 = resolveColor(colorOrPreset)
+		end
+
+		function obj:SetTitle(text)
+			base:SetTitle(text)
+		end
+
+		function obj:SetDesc(text)
+			base:SetDesc(text)
+		end
+
+		function obj:Destroy()
+			base:Destroy()
+		end
+
+		return obj
+	end
+
+	return Status
 end
 
 __modules["Elements/Toggle"] = function()
@@ -6172,6 +7042,9 @@ __modules["Services/InterfaceManager"] = function()
 			Acrylic = true,
 			Transparency = true,
 			MenuKeybind = "LeftControl",
+			UIScale = 1,
+			ShowWatermark = false,
+			AccentColor = nil,
 		},
 	}
 
@@ -6296,6 +7169,91 @@ __modules["Services/InterfaceManager"] = function()
 			self:SaveSettings()
 		end)
 		Library.MinimizeKeybind = MenuKeybind
+
+		local initialScale = math.clamp(tonumber(Settings.UIScale) or 1, 0.6, 1.4)
+		if Library.SetUIScale then
+			Library:SetUIScale(initialScale)
+		end
+		section:AddSlider("InterfaceScale", {
+			Title = "UI Scale",
+			Description = "Resize the interface for Mobile or PC.",
+			Default = initialScale,
+			Min = 0.6,
+			Max = 1.4,
+			Rounding = 2,
+			Callback = function(Value)
+				if Library.SetUIScale then
+					Library:SetUIScale(Value)
+				end
+				Settings.UIScale = Value
+				self:SaveSettings()
+			end,
+		})
+
+		if type(Settings.AccentColor) == "string" and Settings.AccentColor ~= "" then
+			local ok, col = pcall(Color3.fromHex, Settings.AccentColor)
+			if ok and typeof(col) == "Color3" and Library.SetAccentColor then
+				Library:SetAccentColor(col)
+			end
+		end
+
+		local initialAccent = Color3.fromRGB(76, 194, 255)
+		if type(Settings.AccentColor) == "string" and Settings.AccentColor ~= "" then
+			local ok, col = pcall(Color3.fromHex, Settings.AccentColor)
+			if ok and typeof(col) == "Color3" then
+				initialAccent = col
+			end
+		end
+
+		local accentPicker = section:AddColorpicker("InterfaceAccent", {
+			Title = "Custom Accent",
+			Description = "Override the theme accent color.",
+			Default = initialAccent,
+			Callback = function(Value)
+				if Library.SetAccentColor then
+					Library:SetAccentColor(Value)
+				end
+				if typeof(Value) == "Color3" then
+					Settings.AccentColor = Value:ToHex()
+					self:SaveSettings()
+				end
+			end,
+		})
+
+		section:AddButton({
+			Title = "Reset Accent Color",
+			Description = "Restore the selected theme's default accent.",
+			Callback = function()
+				Settings.AccentColor = nil
+				if Library.SetAccentColor then
+					Library:SetAccentColor(nil)
+				end
+				self:SaveSettings()
+				if accentPicker and accentPicker.SetValueRGB then
+					accentPicker:SetValueRGB(Color3.fromRGB(76, 194, 255))
+				end
+			end,
+		})
+
+		if Library.CreateWatermark then
+			if Settings.ShowWatermark then
+				Library:CreateWatermark({ Visible = true })
+			end
+			section:AddToggle("InterfaceWatermark", {
+				Title = "Floating Status HUD",
+				Description = "Show draggable FPS/Ping watermark.",
+				Default = Settings.ShowWatermark == true,
+				Callback = function(Value)
+					Settings.ShowWatermark = Value
+					if Library.WatermarkController then
+						Library.WatermarkController:SetVisible(Value)
+					elseif Value then
+						Library:CreateWatermark({ Visible = true })
+					end
+					self:SaveSettings()
+				end,
+			})
+		end
 	end
 
 	return InterfaceManager
@@ -6637,6 +7595,68 @@ __modules["Services/SaveManager"] = function()
 		end
 
 		self:SetIgnoreIndexes({ "SaveManager_ConfigList", "SaveManager_ConfigName" })
+	end
+
+	function SaveManager:BuildQuickConfigBar(tabOrSection)
+		assert(self.Library, "Must set SaveManager.Library")
+		local target = tabOrSection
+		if tabOrSection and type(tabOrSection.AddSection) == "function" then
+			target = tabOrSection:AddSection("Quick Config", "zap")
+		end
+
+		local quickList = target:AddDropdown("SaveManager_QuickList", {
+			Title = "Quick Config",
+			Description = "1-tap select, load, or save config.",
+			Values = self:RefreshConfigList(),
+			AllowNull = true,
+		})
+
+		target:AddButton({
+			Title = "Quick Load",
+			Callback = function()
+				local name = quickList.Value
+				if type(name) == "string" and name ~= "" then
+					local ok, err = self:Load(name)
+					if self.Library and self.Library.Notify then
+						self.Library:Notify({
+							Title = "Quick Config",
+							Content = ok and ("Loaded " .. name) or ("Failed: " .. tostring(err)),
+							Duration = 3,
+						})
+					end
+				end
+			end,
+		})
+
+		target:AddButton({
+			Title = "Quick Save",
+			Confirm = true,
+			ConfirmText = "Tap again to overwrite",
+			Callback = function()
+				local name = quickList.Value
+				if type(name) == "string" and name ~= "" then
+					local ok, err = self:Save(name)
+					if self.Library and self.Library.Notify then
+						self.Library:Notify({
+							Title = "Quick Config",
+							Content = ok and ("Saved " .. name) or ("Failed: " .. tostring(err)),
+							Duration = 3,
+						})
+					end
+				end
+			end,
+		})
+
+		target:AddButton({
+			Title = "Refresh Quick List",
+			Callback = function()
+				quickList:SetValues(self:RefreshConfigList())
+				quickList:SetValue(nil)
+			end,
+		})
+
+		self:SetIgnoreIndexes({ "SaveManager_QuickList" })
+		return quickList
 	end
 
 	if not Environment.IsStudio then
@@ -7667,6 +8687,7 @@ __modules["Themes/ThemeRegistry"] = function()
 	local ThemeRegistry = {
 		Themes = Presets,
 		CurrentTheme = "Dark",
+		AccentOverride = nil,
 		Registry = setmetatable({}, { __mode = "k" }),
 		TransparencyMotors = setmetatable({}, { __mode = "k" }),
 	}
@@ -7680,11 +8701,27 @@ __modules["Themes/ThemeRegistry"] = function()
 		return false
 	end
 
+	function ThemeRegistry.SetAccentOverride(color)
+		if color == nil or typeof(color) == "Color3" then
+			ThemeRegistry.AccentOverride = color
+			ThemeRegistry.UpdateAll()
+			return true
+		end
+		return false
+	end
+
+	function ThemeRegistry.GetAccentOverride()
+		return ThemeRegistry.AccentOverride
+	end
+
 	function ThemeRegistry.GetTheme()
 		return ThemeRegistry.Themes[ThemeRegistry.CurrentTheme] or ThemeRegistry.Themes.Dark
 	end
 
 	function ThemeRegistry.GetProperty(property)
+		if property == "Accent" and ThemeRegistry.AccentOverride ~= nil then
+			return ThemeRegistry.AccentOverride
+		end
 		local theme = ThemeRegistry.GetTheme()
 		if theme[property] ~= nil then
 			return theme[property]
@@ -8918,9 +9955,11 @@ local Acrylic = __require("Services/Acrylic")
 local SaveManager = __require("Services/SaveManager")
 local InterfaceManager = __require("Services/InterfaceManager")
 local Creator = __require("Components/Creator")
+local Tooltip = __require("Components/Tooltip")
 local NotificationModule = __require("Components/Notification")
 local WindowComponent = __require("Components/Window")
 local MinimizerComponent = __require("Components/Minimizer")
+local WatermarkComponent = __require("Components/Watermark")
 
 local ElementModules = {
 	__require("Elements/Button"),
@@ -8931,6 +9970,9 @@ local ElementModules = {
 	__require("Elements/Keybind"),
 	__require("Elements/Colorpicker"),
 	__require("Elements/Input"),
+	__require("Elements/Status"),
+	__require("Elements/ProgressBar"),
+	__require("Elements/Image"),
 }
 
 local Library = {
@@ -8962,6 +10004,7 @@ Library.GUI = GUI
 Environment.ProtectGui(GUI)
 
 NotificationModule:Init(GUI, Library)
+Tooltip:Init(GUI)
 
 function Library:SafeCallback(func, ...)
 	if type(func) ~= "function" then
@@ -9084,6 +10127,30 @@ function Library:CreateMinimizer(config)
 	return controller.Holder
 end
 
+function Library:CreateWatermark(config)
+	if self.WatermarkController and self.WatermarkController.Frame and self.WatermarkController.Frame.Parent then
+		if type(config) == "table" and config.Visible ~= nil then
+			self.WatermarkController:SetVisible(config.Visible)
+		end
+		return self.WatermarkController
+	end
+	local controller = WatermarkComponent(config, Library.GUI or GUI, Library)
+	self.WatermarkController = controller
+	self.Watermark = controller.Frame
+	return controller
+end
+
+function Library:SetUIScale(scale)
+	if Library.Window and Library.Window.SetScale then
+		return Library.Window:SetScale(scale)
+	end
+	return scale
+end
+
+function Library:SetAccentColor(color)
+	return ThemeRegistry.SetAccentOverride(color)
+end
+
 function Library:SetTheme(value)
 	if Presets[value] then
 		Library.Theme = value
@@ -9172,6 +10239,12 @@ function Library:Destroy()
 		Library.MinimizerController = nil
 		Library.Minimizer = nil
 	end
+	if Library.WatermarkController then
+		Library.WatermarkController:Destroy()
+		Library.WatermarkController = nil
+		Library.Watermark = nil
+	end
+	Tooltip:Destroy()
 	if Library.Window then
 		Library.Window:Destroy()
 		Library.Window = nil

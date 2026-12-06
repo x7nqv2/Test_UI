@@ -12,6 +12,9 @@ local InterfaceManager = {
 		Acrylic = true,
 		Transparency = true,
 		MenuKeybind = "LeftControl",
+		UIScale = 1,
+		ShowWatermark = false,
+		AccentColor = nil,
 	},
 }
 
@@ -136,6 +139,91 @@ function InterfaceManager:BuildInterfaceSection(tab)
 		self:SaveSettings()
 	end)
 	Library.MinimizeKeybind = MenuKeybind
+
+	local initialScale = math.clamp(tonumber(Settings.UIScale) or 1, 0.6, 1.4)
+	if Library.SetUIScale then
+		Library:SetUIScale(initialScale)
+	end
+	section:AddSlider("InterfaceScale", {
+		Title = "UI Scale",
+		Description = "Resize the interface for Mobile or PC.",
+		Default = initialScale,
+		Min = 0.6,
+		Max = 1.4,
+		Rounding = 2,
+		Callback = function(Value)
+			if Library.SetUIScale then
+				Library:SetUIScale(Value)
+			end
+			Settings.UIScale = Value
+			self:SaveSettings()
+		end,
+	})
+
+	if type(Settings.AccentColor) == "string" and Settings.AccentColor ~= "" then
+		local ok, col = pcall(Color3.fromHex, Settings.AccentColor)
+		if ok and typeof(col) == "Color3" and Library.SetAccentColor then
+			Library:SetAccentColor(col)
+		end
+	end
+
+	local initialAccent = Color3.fromRGB(76, 194, 255)
+	if type(Settings.AccentColor) == "string" and Settings.AccentColor ~= "" then
+		local ok, col = pcall(Color3.fromHex, Settings.AccentColor)
+		if ok and typeof(col) == "Color3" then
+			initialAccent = col
+		end
+	end
+
+	local accentPicker = section:AddColorpicker("InterfaceAccent", {
+		Title = "Custom Accent",
+		Description = "Override the theme accent color.",
+		Default = initialAccent,
+		Callback = function(Value)
+			if Library.SetAccentColor then
+				Library:SetAccentColor(Value)
+			end
+			if typeof(Value) == "Color3" then
+				Settings.AccentColor = Value:ToHex()
+				self:SaveSettings()
+			end
+		end,
+	})
+
+	section:AddButton({
+		Title = "Reset Accent Color",
+		Description = "Restore the selected theme's default accent.",
+		Callback = function()
+			Settings.AccentColor = nil
+			if Library.SetAccentColor then
+				Library:SetAccentColor(nil)
+			end
+			self:SaveSettings()
+			if accentPicker and accentPicker.SetValueRGB then
+				accentPicker:SetValueRGB(Color3.fromRGB(76, 194, 255))
+			end
+		end,
+	})
+
+	if Library.CreateWatermark then
+		if Settings.ShowWatermark then
+			Library:CreateWatermark({ Visible = true })
+		end
+		section:AddToggle("InterfaceWatermark", {
+			Title = "Floating Status HUD",
+			Description = "Show draggable FPS/Ping watermark.",
+			Default = Settings.ShowWatermark == true,
+			Callback = function(Value)
+				Settings.ShowWatermark = Value
+				if Library.WatermarkController then
+					Library.WatermarkController:SetVisible(Value)
+				elseif Value then
+					Library:CreateWatermark({ Visible = true })
+				end
+				self:SaveSettings()
+			end,
+		})
+	end
 end
 
 return InterfaceManager

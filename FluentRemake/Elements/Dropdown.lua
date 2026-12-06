@@ -170,11 +170,80 @@ function Dropdown.new(context, idx, config)
 		dropdownScrollFrame.Size = UDim2.new(1, -5, 1, -43)
 	end
 
+	local showControls = obj.Multi and config.ShowControls ~= false
+	local multiBar
+	if showControls then
+		local topY = obj.Search and 37 or 5
+		multiBar = New("Frame", {
+			Size = UDim2.new(1, -10, 0, 24),
+			Position = UDim2.fromOffset(5, topY),
+			BackgroundTransparency = 1,
+			ZIndex = 24,
+		}, {
+			New("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				Padding = UDim.new(0, 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+
+		local selectAllBtn = New("TextButton", {
+			FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal),
+			Text = "Select All",
+			TextSize = 11,
+			Size = UDim2.new(0.5, -3, 1, 0),
+			BackgroundTransparency = 0.7,
+			LayoutOrder = 1,
+			Parent = multiBar,
+			ZIndex = 24,
+			ThemeTag = {
+				BackgroundColor3 = "Element",
+				TextColor3 = "Text",
+			},
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(0, 4) }),
+		})
+
+		local clearAllBtn = New("TextButton", {
+			FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal),
+			Text = "Clear",
+			TextSize = 11,
+			Size = UDim2.new(0.5, -3, 1, 0),
+			BackgroundTransparency = 0.7,
+			LayoutOrder = 2,
+			Parent = multiBar,
+			ZIndex = 24,
+			ThemeTag = {
+				BackgroundColor3 = "Element",
+				TextColor3 = "SubText",
+			},
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(0, 4) }),
+		})
+
+		scope:AddSignal(selectAllBtn.MouseButton1Click, function()
+			local nextVal = {}
+			for _, v in ipairs(obj.Values) do
+				nextVal[v] = true
+			end
+			obj:SetActiveValues(nextVal)
+		end)
+
+		scope:AddSignal(clearAllBtn.MouseButton1Click, function()
+			obj:SetActiveValues({})
+		end)
+
+		local scrollTop = topY + 28
+		dropdownScrollFrame.Position = UDim2.fromOffset(5, scrollTop)
+		dropdownScrollFrame.Size = UDim2.new(1, -5, 1, -(scrollTop + 5))
+	end
+
 	local dropdownHolderFrame = New("Frame", {
 		Size = UDim2.fromScale(1, 0.6),
 		ThemeTag = { BackgroundColor3 = "DropdownHolder" },
 	}, {
 		searchBar,
+		multiBar,
 		dropdownScrollFrame,
 		New("UICorner", { CornerRadius = UDim.new(0, 7) }),
 		New("UIStroke", {
@@ -235,8 +304,9 @@ function Dropdown.new(context, idx, config)
 		local itemHeight = 32
 		local padding = 3
 		local searchHeight = obj.Search and 38 or 0
+		local controlsHeight = showControls and 28 or 0
 		local innerMargins = 10
-		local estimated = (visibleCount > 0) and (visibleCount * itemHeight + (visibleCount - 1) * padding + innerMargins + searchHeight) or (innerMargins + searchHeight)
+		local estimated = (visibleCount > 0) and (visibleCount * itemHeight + (visibleCount - 1) * padding + innerMargins + searchHeight + controlsHeight) or (innerMargins + searchHeight + controlsHeight)
 		local targetHeight = math.min(estimated, 392)
 		local canvasWidth = math.max(170, listSizeX > 0 and (listSizeX + 20) or 170)
 		dropdownHolderCanvas.Size = UDim2.fromOffset(canvasWidth, targetHeight)

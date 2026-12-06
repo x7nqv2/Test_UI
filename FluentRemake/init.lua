@@ -12,9 +12,11 @@ local Acrylic = require(script.Services.Acrylic)
 local SaveManager = require(script.Services.SaveManager)
 local InterfaceManager = require(script.Services.InterfaceManager)
 local Creator = require(script.Components.Creator)
+local Tooltip = require(script.Components.Tooltip)
 local NotificationModule = require(script.Components.Notification)
 local WindowComponent = require(script.Components.Window)
 local MinimizerComponent = require(script.Components.Minimizer)
+local WatermarkComponent = require(script.Components.Watermark)
 
 local ElementModules = {
 	require(script.Elements.Button),
@@ -25,6 +27,9 @@ local ElementModules = {
 	require(script.Elements.Keybind),
 	require(script.Elements.Colorpicker),
 	require(script.Elements.Input),
+	require(script.Elements.Status),
+	require(script.Elements.ProgressBar),
+	require(script.Elements.Image),
 }
 
 local Library = {
@@ -56,6 +61,7 @@ Library.GUI = GUI
 Environment.ProtectGui(GUI)
 
 NotificationModule:Init(GUI, Library)
+Tooltip:Init(GUI)
 
 function Library:SafeCallback(func, ...)
 	if type(func) ~= "function" then
@@ -178,6 +184,30 @@ function Library:CreateMinimizer(config)
 	return controller.Holder
 end
 
+function Library:CreateWatermark(config)
+	if self.WatermarkController and self.WatermarkController.Frame and self.WatermarkController.Frame.Parent then
+		if type(config) == "table" and config.Visible ~= nil then
+			self.WatermarkController:SetVisible(config.Visible)
+		end
+		return self.WatermarkController
+	end
+	local controller = WatermarkComponent(config, Library.GUI or GUI, Library)
+	self.WatermarkController = controller
+	self.Watermark = controller.Frame
+	return controller
+end
+
+function Library:SetUIScale(scale)
+	if Library.Window and Library.Window.SetScale then
+		return Library.Window:SetScale(scale)
+	end
+	return scale
+end
+
+function Library:SetAccentColor(color)
+	return ThemeRegistry.SetAccentOverride(color)
+end
+
 function Library:SetTheme(value)
 	if Presets[value] then
 		Library.Theme = value
@@ -266,6 +296,12 @@ function Library:Destroy()
 		Library.MinimizerController = nil
 		Library.Minimizer = nil
 	end
+	if Library.WatermarkController then
+		Library.WatermarkController:Destroy()
+		Library.WatermarkController = nil
+		Library.Watermark = nil
+	end
+	Tooltip:Destroy()
 	if Library.Window then
 		Library.Window:Destroy()
 		Library.Window = nil

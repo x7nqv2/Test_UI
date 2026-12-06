@@ -323,6 +323,20 @@ return function(config, libraryRef, elementsMetatable)
 		Parent = config.Parent,
 	}, rootChildren, scope)
 
+	Window.ScaleInstance = New("UIScale", {
+		Scale = math.clamp(tonumber(config.Scale) or 1, 0.5, 1.5),
+		Parent = Window.Root,
+	})
+
+	function Window:SetScale(scale)
+		local clamped = math.clamp(tonumber(scale) or 1, 0.5, 1.5)
+		Window.Scale = clamped
+		if Window.ScaleInstance then
+			Window.ScaleInstance.Scale = clamped
+		end
+		return clamped
+	end
+
 	centerWindow()
 	local function bindViewport()
 		local cam = Workspace.CurrentCamera

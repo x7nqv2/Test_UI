@@ -2,6 +2,7 @@
 -- Base UI element card with Title, Description, Icon, Hover motor, Search registration, and Cleanup scope.
 
 local Creator = require(script.Parent.Creator)
+local Tooltip = require(script.Parent.Tooltip)
 local Cleanup = require(script.Parent.Parent.Core.Cleanup)
 local RichText = require(script.Parent.Parent.Utilities.RichText)
 
@@ -62,6 +63,26 @@ return function(title, desc, parent, hover, options, context)
 	end
 
 	Element.TitleLabel.Parent = Element.Header
+
+	if type(options.Tooltip) == "string" and options.Tooltip ~= "" then
+		Element.TitleLabel.AutomaticSize = Enum.AutomaticSize.X
+		Element.TitleLabel.Size = UDim2.fromOffset(0, 14)
+		Element.TooltipButton = New("TextButton", {
+			FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal),
+			Text = "?",
+			TextSize = 10,
+			Size = UDim2.fromOffset(15, 15),
+			BackgroundTransparency = 0.75,
+			LayoutOrder = 3,
+			Parent = Element.Header,
+			ThemeTag = {
+				BackgroundColor3 = "DropdownFrame",
+				TextColor3 = "SubText",
+			},
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		})
+	end
 
 	Element.DescLabel = New("TextLabel", {
 		FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json"),
@@ -126,6 +147,10 @@ return function(title, desc, parent, hover, options, context)
 		Element.Border,
 		Element.LabelHolder,
 	}, scope)
+
+	if Element.TooltipButton and type(options.Tooltip) == "string" and options.Tooltip ~= "" then
+		Tooltip:Attach(Element.TooltipButton, Element.Frame, options.Tooltip, scope)
+	end
 
 	function Element:SetTitle(set)
 		local text = set ~= nil and tostring(set) or ""

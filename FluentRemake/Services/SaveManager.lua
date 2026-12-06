@@ -335,6 +335,68 @@ function SaveManager:BuildConfigSection(tab)
 	self:SetIgnoreIndexes({ "SaveManager_ConfigList", "SaveManager_ConfigName" })
 end
 
+function SaveManager:BuildQuickConfigBar(tabOrSection)
+	assert(self.Library, "Must set SaveManager.Library")
+	local target = tabOrSection
+	if tabOrSection and type(tabOrSection.AddSection) == "function" then
+		target = tabOrSection:AddSection("Quick Config", "zap")
+	end
+
+	local quickList = target:AddDropdown("SaveManager_QuickList", {
+		Title = "Quick Config",
+		Description = "1-tap select, load, or save config.",
+		Values = self:RefreshConfigList(),
+		AllowNull = true,
+	})
+
+	target:AddButton({
+		Title = "Quick Load",
+		Callback = function()
+			local name = quickList.Value
+			if type(name) == "string" and name ~= "" then
+				local ok, err = self:Load(name)
+				if self.Library and self.Library.Notify then
+					self.Library:Notify({
+						Title = "Quick Config",
+						Content = ok and ("Loaded " .. name) or ("Failed: " .. tostring(err)),
+						Duration = 3,
+					})
+				end
+			end
+		end,
+	})
+
+	target:AddButton({
+		Title = "Quick Save",
+		Confirm = true,
+		ConfirmText = "Tap again to overwrite",
+		Callback = function()
+			local name = quickList.Value
+			if type(name) == "string" and name ~= "" then
+				local ok, err = self:Save(name)
+				if self.Library and self.Library.Notify then
+					self.Library:Notify({
+						Title = "Quick Config",
+						Content = ok and ("Saved " .. name) or ("Failed: " .. tostring(err)),
+						Duration = 3,
+					})
+				end
+			end
+		end,
+	})
+
+	target:AddButton({
+		Title = "Refresh Quick List",
+		Callback = function()
+			quickList:SetValues(self:RefreshConfigList())
+			quickList:SetValue(nil)
+		end,
+	})
+
+	self:SetIgnoreIndexes({ "SaveManager_QuickList" })
+	return quickList
+end
+
 if not Environment.IsStudio then
 	SaveManager:BuildFolderTree()
 end

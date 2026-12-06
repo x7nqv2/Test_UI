@@ -7,6 +7,7 @@ local Presets = require(script.Parent.Presets)
 local ThemeRegistry = {
 	Themes = Presets,
 	CurrentTheme = "Dark",
+	AccentOverride = nil,
 	Registry = setmetatable({}, { __mode = "k" }),
 	TransparencyMotors = setmetatable({}, { __mode = "k" }),
 }
@@ -20,11 +21,27 @@ function ThemeRegistry.SetTheme(themeName)
 	return false
 end
 
+function ThemeRegistry.SetAccentOverride(color)
+	if color == nil or typeof(color) == "Color3" then
+		ThemeRegistry.AccentOverride = color
+		ThemeRegistry.UpdateAll()
+		return true
+	end
+	return false
+end
+
+function ThemeRegistry.GetAccentOverride()
+	return ThemeRegistry.AccentOverride
+end
+
 function ThemeRegistry.GetTheme()
 	return ThemeRegistry.Themes[ThemeRegistry.CurrentTheme] or ThemeRegistry.Themes.Dark
 end
 
 function ThemeRegistry.GetProperty(property)
+	if property == "Accent" and ThemeRegistry.AccentOverride ~= nil then
+		return ThemeRegistry.AccentOverride
+	end
 	local theme = ThemeRegistry.GetTheme()
 	if theme[property] ~= nil then
 		return theme[property]
