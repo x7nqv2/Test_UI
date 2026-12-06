@@ -38,7 +38,7 @@ __modules["Components/ButtonPrimitive"] = function()
 	-- Components/ButtonPrimitive.lua
 	-- Reusable dialog/action button with hover motor and Cleanup scope.
 
-	local Creator = require(script.Parent.Creator)
+	local Creator = __require("Components/Creator")
 	local Cleanup = __require("Core/Cleanup")
 
 	return function(parent, dialogCheck, libraryRef)
@@ -300,8 +300,8 @@ __modules["Components/Dialog"] = function()
 	-- Components/Dialog.lua
 	-- Modal dialog component with Cleanup scope.
 
-	local Creator = require(script.Parent.Creator)
-	local ButtonPrimitive = require(script.Parent.ButtonPrimitive)
+	local Creator = __require("Components/Creator")
+	local ButtonPrimitive = __require("Components/ButtonPrimitive")
 	local Cleanup = __require("Core/Cleanup")
 
 	local Dialog = {}
@@ -468,7 +468,7 @@ __modules["Components/ElementBase"] = function()
 	-- Components/ElementBase.lua
 	-- Base UI element card with Title, Description, Icon, Hover motor, Search registration, and Cleanup scope.
 
-	local Creator = require(script.Parent.Creator)
+	local Creator = __require("Components/Creator")
 	local Cleanup = __require("Core/Cleanup")
 	local RichText = __require("Utilities/RichText")
 
@@ -728,8 +728,8 @@ __modules["Components/Minimizer"] = function()
 	local UserInputService = game:GetService("UserInputService")
 	local Workspace = game:GetService("Workspace")
 
-	local Creator = require(script.Parent.Creator)
-	local Assets = require(script.Parent.Assets)
+	local Creator = __require("Components/Creator")
+	local Assets = __require("Components/Assets")
 	local Acrylic = __require("Services/Acrylic")
 	local Environment = __require("Core/Environment")
 	local Cleanup = __require("Core/Cleanup")
@@ -899,8 +899,8 @@ __modules["Components/Notification"] = function()
 	-- Components/Notification.lua
 	-- Toast notification stack with fixed Assets.Close icon, Glass transparency, and Cleanup scope.
 
-	local Creator = require(script.Parent.Creator)
-	local Assets = require(script.Parent.Assets)
+	local Creator = __require("Components/Creator")
+	local Assets = __require("Components/Assets")
 	local Acrylic = __require("Services/Acrylic")
 	local Flipper = __require("Core/Flipper")
 	local Cleanup = __require("Core/Cleanup")
@@ -1150,7 +1150,7 @@ __modules["Components/Section"] = function()
 	-- Components/Section.lua
 	-- Section container with SearchService registration and Cleanup scope.
 
-	local Creator = require(script.Parent.Creator)
+	local Creator = __require("Components/Creator")
 	local Cleanup = __require("Core/Cleanup")
 
 	return function(title, parent, icon, windowRef)
@@ -1241,8 +1241,8 @@ __modules["Components/Tab"] = function()
 	-- Components/Tab.lua
 	-- Tab and SubTab manager with smooth Flipper transitions and Cleanup scopes.
 
-	local Creator = require(script.Parent.Creator)
-	local SectionComponent = require(script.Parent.Section)
+	local Creator = __require("Components/Creator")
+	local SectionComponent = __require("Components/Section")
 	local Flipper = __require("Core/Flipper")
 	local Environment = __require("Core/Environment")
 	local Cleanup = __require("Core/Cleanup")
@@ -1904,7 +1904,7 @@ __modules["Components/Textbox"] = function()
 	-- Reusable Textbox with focus indicator and horizontal cursor tracking.
 
 	local TextService = game:GetService("TextService")
-	local Creator = require(script.Parent.Creator)
+	local Creator = __require("Components/Creator")
 	local Cleanup = __require("Core/Cleanup")
 
 	return function(parent, acrylic)
@@ -2035,8 +2035,8 @@ __modules["Components/TitleBar"] = function()
 	-- Components/TitleBar.lua
 	-- Window title bar with Icon, Title, SubTitle, and Min/Max/Close controls.
 
-	local Creator = require(script.Parent.Creator)
-	local Assets = require(script.Parent.Assets)
+	local Creator = __require("Components/Creator")
+	local Assets = __require("Components/Assets")
 	local Cleanup = __require("Core/Cleanup")
 
 	return function(config)
@@ -2209,11 +2209,11 @@ __modules["Components/Window"] = function()
 	local UserInputService = game:GetService("UserInputService")
 	local Workspace = game:GetService("Workspace")
 
-	local Creator = require(script.Parent.Creator)
-	local Assets = require(script.Parent.Assets)
-	local TitleBar = require(script.Parent.TitleBar)
-	local DialogModule = require(script.Parent.Dialog)
-	local TabModule = require(script.Parent.Tab)
+	local Creator = __require("Components/Creator")
+	local Assets = __require("Components/Assets")
+	local TitleBar = __require("Components/TitleBar")
+	local DialogModule = __require("Components/Dialog")
+	local TabModule = __require("Components/Tab")
 	local Acrylic = __require("Services/Acrylic")
 	local SearchService = __require("Services/SearchService")
 	local Flipper = __require("Core/Flipper")
@@ -3332,7 +3332,7 @@ __modules["Core/Flipper"] = function()
 	-- Frame-driven spring/linear/instant animation motors without RenderStepped yields.
 
 	local RunService = game:GetService("RunService")
-	local Signal = require(script.Parent.Signal).Signal
+	local Signal = __require("Core/Signal").Signal
 
 	local VELOCITY_THRESHOLD = 0.001
 	local POSITION_THRESHOLD = 0.001
@@ -7662,7 +7662,7 @@ __modules["Themes/ThemeRegistry"] = function()
 	-- Weak-keyed theme registry with O(1) per-object registration and batch theme updates.
 
 	local Flipper = __require("Core/Flipper")
-	local Presets = require(script.Parent.Presets)
+	local Presets = __require("Themes/Presets")
 
 	local ThemeRegistry = {
 		Themes = Presets,
